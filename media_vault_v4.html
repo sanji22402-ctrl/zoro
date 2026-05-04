@@ -1,97 +1,1190 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Media Vault</title>
-    <style>
-        .season-card {
-            border: 1px solid #ccc;
-            padding: 10px;
-            margin: 10px 0;
-            cursor: pointer;
-            transition: background-color 0.3s;
-        }
-        .season-card:hover {
-            background-color: #f0f0f0;
-        }
-        .children {
-            display: none;
-            margin-left: 20px;
-        }
-        .modal {
-            display: none;
-            position: fixed;
-            z-index: 1;
-            left: 0;
-            top: 0;
-            width: 100%;
-            height: 100%;
-            overflow: auto;
-            background-color: rgb(0,0,0);
-            background-color: rgba(0,0,0,0.4);
-            padding-top: 60px;
-        }
-        .modal-content {
-            background-color: #fefefe;
-            margin: 5% auto;
-            padding: 20px;
-            border: 1px solid #888;
-            width: 80%;
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Media Vault</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --bg:#0a0a0f;
+  --bg2:#111118;
+  --bg3:#1a1a24;
+  --bg4:#22222e;
+  --border:#2a2a3a;
+  --border2:#363648;
+  --text:#e8e8f0;
+  --text2:#9090a8;
+  --text3:#55556a;
+  --accent:#7c6aff;
+  --accent2:#a855f7;
+  --accent3:#06b6d4;
+  --green:#10b981;
+  --yellow:#f59e0b;
+  --red:#ef4444;
+  --orange:#f97316;
+  --radius:12px;
+  --radius-sm:8px;
+}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;}
+body{display:flex;flex-direction:column;overflow:hidden;}
+::-webkit-scrollbar{width:5px;height:5px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:10px;}
+::-webkit-scrollbar-thumb:hover{background:var(--text3);}
+#app{display:flex;height:100vh;overflow:hidden;}
+#sidebar{width:220px;min-width:220px;background:var(--bg2);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;position:relative;}
+#sidebar::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--accent),transparent);opacity:0.5;}
+#sb-header{padding:20px 16px 16px;border-bottom:1px solid var(--border);}
+#sb-logo{display:flex;align-items:center;gap:10px;margin-bottom:12px;}
+#sb-logo-icon{width:32px;height:32px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:10px;display:flex;align-items:center;justify-content:center;font-family:'Syne',sans-serif;font-weight:800;font-size:14px;color:#fff;letter-spacing:-1px;flex-shrink:0;}
+#sb-logo-text{font-family:'Syne',sans-serif;font-weight:700;font-size:15px;color:var(--text);letter-spacing:-0.3px;}
+#sb-stats-row{display:flex;gap:6px;}
+.sb-stat{flex:1;background:var(--bg3);border-radius:var(--radius-sm);padding:6px 8px;text-align:center;}
+.sb-stat-n{font-family:'Syne',sans-serif;font-size:16px;font-weight:700;color:var(--text);}
+.sb-stat-l{font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:0.05em;margin-top:1px;}
+#sb-nav{flex:1;overflow-y:auto;padding:8px 0 12px;}
+
+/* Sync button in sidebar footer */
+#sb-footer{padding:10px 12px;border-top:1px solid var(--border);flex-shrink:0;}
+#sync-btn{display:flex;align-items:center;gap:8px;width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);padding:7px 10px;cursor:pointer;color:var(--text3);font-size:11px;font-family:'DM Sans',sans-serif;transition:all 0.15s;}
+#sync-btn:hover{border-color:var(--border2);color:var(--text);}
+#sync-btn.connected{border-color:rgba(16,185,129,0.3);background:rgba(16,185,129,0.07);}
+#sync-btn.connected #sync-dot{background:var(--green);box-shadow:0 0 6px rgba(16,185,129,0.5);}
+#sync-btn.error{border-color:rgba(239,68,68,0.3);background:rgba(239,68,68,0.07);}
+#sync-btn.error #sync-dot{background:var(--red);}
+#sync-dot{width:7px;height:7px;border-radius:50%;background:var(--text3);flex-shrink:0;transition:all 0.3s;}
+#sync-label{flex:1;text-align:left;}
+#sync-spin{display:none;width:11px;height:11px;border:1.5px solid var(--text3);border-top-color:var(--accent);border-radius:50%;animation:spin 0.7s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+.nav-group-label{font-size:9px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:0.1em;padding:10px 16px 4px;}
+.nav-item{display:flex;align-items:center;gap:9px;padding:7px 12px;cursor:pointer;border-radius:var(--radius-sm);margin:1px 8px;color:var(--text2);font-size:12px;font-weight:400;transition:all 0.15s;user-select:none;position:relative;}
+.nav-item:hover{background:var(--bg3);color:var(--text);}
+.nav-item.active{background:linear-gradient(135deg,rgba(124,106,255,0.15),rgba(168,85,247,0.1));color:var(--text);font-weight:500;}
+.nav-item.active::before{content:'';position:absolute;left:0;top:20%;bottom:20%;width:2px;background:linear-gradient(var(--accent),var(--accent2));border-radius:2px;}
+.nav-ic{width:22px;height:22px;border-radius:6px;background:var(--bg4);display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:var(--text3);flex-shrink:0;border:1px solid var(--border);transition:all 0.15s;}
+.nav-item.active .nav-ic{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border-color:transparent;}
+.nav-badge{margin-left:auto;font-size:10px;background:var(--bg4);color:var(--text3);padding:1px 6px;border-radius:20px;border:1px solid var(--border);}
+.nav-item.active .nav-badge{background:rgba(124,106,255,0.2);color:var(--accent);border-color:rgba(124,106,255,0.3);}
+#main{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0;background:var(--bg);}
+#topbar{padding:12px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;flex-shrink:0;background:var(--bg);backdrop-filter:blur(10px);}
+#search-wrap{flex:1;max-width:320px;position:relative;}
+#search-wrap svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--text3);}
+#search-inp{width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);padding:7px 12px 7px 34px;font-size:12px;color:var(--text);font-family:'DM Sans',sans-serif;outline:none;transition:border-color 0.15s;}
+#search-inp:focus{border-color:var(--accent);}
+#search-inp::placeholder{color:var(--text3);}
+#sort-sel{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);padding:7px 10px;font-size:12px;color:var(--text2);font-family:'DM Sans',sans-serif;outline:none;cursor:pointer;display:none;}
+#sort-sel:focus{border-color:var(--accent);}
+#add-btn{display:none;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border:none;border-radius:var(--radius-sm);padding:7px 14px;font-size:12px;font-weight:500;font-family:'DM Sans',sans-serif;cursor:pointer;white-space:nowrap;transition:opacity 0.15s;}
+#add-btn:hover{opacity:0.85;}
+#view-btns{display:none;gap:4px;}
+.view-btn{width:30px;height:30px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--text3);transition:all 0.15s;}
+.view-btn.active{background:var(--bg4);color:var(--text);border-color:var(--border2);}
+.view-btn:hover{color:var(--text);}
+#content{flex:1;overflow-y:auto;padding:20px;}
+.status-tabs{display:flex;gap:3px;background:var(--bg3);padding:3px;border-radius:var(--radius-sm);width:fit-content;margin-bottom:18px;}
+.status-tab{padding:5px 12px;border-radius:6px;border:none;background:transparent;cursor:pointer;font-size:11px;font-weight:500;color:var(--text3);font-family:'DM Sans',sans-serif;transition:all 0.15s;white-space:nowrap;}
+.status-tab.active{background:var(--bg4);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,0.3);}
+.status-tab .tab-count{font-size:10px;opacity:0.7;margin-left:3px;}
+.cards-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;}
+.cards-list{display:flex;flex-direction:column;gap:6px;}
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:14px;transition:all 0.18s;position:relative;overflow:hidden;}
+.card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;opacity:0;}
+.card:hover{border-color:var(--border2);transform:translateY(-1px);box-shadow:0 4px 20px rgba(0,0,0,0.3);}
+.card:hover::before{opacity:1;}
+.card[data-status="watching"]::before{background:linear-gradient(90deg,var(--accent),var(--accent2));}
+.card[data-status="completed"]::before{background:linear-gradient(90deg,var(--green),#34d399);}
+.card[data-status="plan"]::before{background:linear-gradient(90deg,var(--yellow),#fbbf24);}
+.card[data-status="dropped"]::before{background:linear-gradient(90deg,var(--red),#f87171);}
+.card-cat{font-size:9px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px;}
+.card-title{font-size:13px;font-weight:500;color:var(--text);line-height:1.4;margin-bottom:5px;}
+.card-prog{font-size:11px;color:var(--text3);margin-bottom:10px;font-style:italic;}
+.card-bottom{display:flex;align-items:center;justify-content:space-between;}
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:500;padding:2px 8px;border-radius:20px;}
+.badge-watching{background:rgba(124,106,255,0.15);color:#a78bfa;border:1px solid rgba(124,106,255,0.2);}
+.badge-completed{background:rgba(16,185,129,0.15);color:#34d399;border:1px solid rgba(16,185,129,0.2);}
+.badge-plan{background:rgba(245,158,11,0.15);color:#fbbf24;border:1px solid rgba(245,158,11,0.2);}
+.badge-dropped{background:rgba(239,68,68,0.15);color:#f87171;border:1px solid rgba(239,68,68,0.2);}
+.card-actions{display:flex;gap:4px;opacity:0;transition:opacity 0.15s;}
+.card:hover .card-actions{opacity:1;}
+.card-btn{width:26px;height:26px;background:var(--bg4);border:1px solid var(--border2);border-radius:6px;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--text3);transition:all 0.15s;}
+.card-btn:hover{background:var(--bg3);color:var(--text);}
+.card-btn.del:hover{background:rgba(239,68,68,0.15);color:var(--red);border-color:rgba(239,68,68,0.3);}
+
+/* Parent-Child Season Structure */
+.parent-card{position:relative;}
+.expand-toggle{position:absolute;right:14px;top:14px;width:20px;height:20px;background:none;border:none;cursor:pointer;color:var(--text3);transition:transform 0.2s;display:flex;align-items:center;justify-content:center;font-size:12px;}
+.expand-toggle.expanded{transform:rotate(180deg);}
+.child-seasons{max-height:500px;overflow:hidden;transition:max-height 0.3s ease;border-top:1px solid var(--border);margin-top:12px;padding-top:12px;}
+.child-seasons.collapsed{max-height:0;border-top:none;margin-top:0;padding-top:0;}
+.child-season{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;font-size:12px;}
+.child-season:last-child{margin-bottom:0;}
+.child-season-info{flex:1;}
+.child-season-label{font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:2px;}
+.child-season-title{color:var(--text);font-weight:500;}
+.child-season-actions{display:flex;gap:4px;}
+.season-badge{font-size:9px;padding:2px 6px;border-radius:12px;background:var(--bg4);color:var(--text3);}
+.progress-bar{width:100%;height:4px;background:var(--bg4);border-radius:2px;margin-top:4px;overflow:hidden;}
+.progress-fill{height:100%;background:var(--accent);border-radius:2px;transition:width 0.3s;}
+
+.list-item{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 14px;display:flex;align-items:center;gap:12px;transition:all 0.15s;}
+.list-item:hover{border-color:var(--border2);}
+.list-item.child-list-item{background:var(--bg3);margin-left:20px;margin-bottom:4px;border-color:var(--border);}
+.list-item-num{font-size:11px;color:var(--text3);min-width:24px;text-align:right;font-family:'Syne',sans-serif;}
+.list-item-title{flex:1;font-size:13px;color:var(--text);font-weight:400;}
+.list-item-prog{font-size:11px;color:var(--text3);min-width:80px;text-align:right;font-style:italic;}
+.list-item-actions{display:flex;gap:4px;opacity:0;transition:opacity 0.15s;}
+.list-item:hover .list-item-actions{opacity:1;}
+.dash-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:24px;}
+.dash-stat{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:16px;position:relative;overflow:hidden;}
+.dash-stat::after{content:'';position:absolute;bottom:-20px;right:-20px;width:70px;height:70px;border-radius:50%;opacity:0.05;}
+.dash-stat[data-c="watching"]::after{background:var(--accent);}
+.dash-stat[data-c="completed"]::after{background:var(--green);}
+.dash-stat[data-c="plan"]::after{background:var(--yellow);}
+.dash-stat[data-c="dropped"]::after{background:var(--red);}
+.dash-stat-n{font-family:'Syne',sans-serif;font-size:28px;font-weight:800;line-height:1;}
+.dash-stat[data-c="watching"] .dash-stat-n{color:var(--accent);}
+.dash-stat[data-c="completed"] .dash-stat-n{color:var(--green);}
+.dash-stat[data-c="plan"] .dash-stat-n{color:var(--yellow);}
+.dash-stat[data-c="dropped"] .dash-stat-n{color:var(--red);}
+.dash-stat-l{font-size:11px;color:var(--text3);margin-top:4px;}
+.dash-section-title{font-family:'Syne',sans-serif;font-size:13px;font-weight:600;color:var(--text);margin-bottom:10px;letter-spacing:-0.2px;}
+.cat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:7px;margin-bottom:24px;}
+.cat-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px;cursor:pointer;transition:all 0.15s;}
+.cat-card:hover{border-color:var(--border2);background:var(--bg3);}
+.cat-card-label{font-size:10px;color:var(--text3);margin-bottom:4px;}
+.cat-card-n{font-family:'Syne',sans-serif;font-size:20px;font-weight:700;color:var(--text);}
+.watching-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:7px;}
+.w-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px;cursor:pointer;transition:all 0.15s;}
+.w-card:hover{border-color:var(--accent);background:var(--bg3);}
+.w-card-cat{font-size:9px;color:var(--text3);margin-bottom:3px;text-transform:uppercase;letter-spacing:0.05em;}
+.w-card-title{font-size:12px;font-weight:500;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:3px;}
+.w-card-prog{font-size:10px;color:var(--accent);font-style:italic;}
+.empty{text-align:center;padding:60px 20px;color:var(--text3);}
+.empty-icon{font-size:36px;margin-bottom:12px;opacity:0.5;}
+.empty-text{font-size:13px;line-height:1.6;}
+#modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);backdrop-filter:blur(4px);align-items:center;justify-content:center;z-index:100;}
+#modal-overlay.open{display:flex;}
+#modal{background:var(--bg2);border:1px solid var(--border2);border-radius:16px;padding:24px;width:380px;max-width:92%;max-height:90vh;overflow-y:auto;position:relative;}
+#modal::before{content:'';position:absolute;top:0;left:24px;right:24px;height:1px;background:linear-gradient(90deg,transparent,var(--accent),var(--accent2),transparent);opacity:0.5;}
+.modal-title{font-family:'Syne',sans-serif;font-size:15px;font-weight:700;color:var(--text);margin-bottom:18px;}
+.modal-label{font-size:11px;color:var(--text3);display:block;margin-bottom:5px;font-weight:500;text-transform:uppercase;letter-spacing:0.05em;}
+.modal-input{width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);padding:8px 12px;font-size:13px;color:var(--text);font-family:'DM Sans',sans-serif;outline:none;transition:border-color 0.15s;}
+.modal-input:focus{border-color:var(--accent);}
+.modal-input::placeholder{color:var(--text3);}
+.modal-row{margin-top:14px;}
+.status-pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}
+.status-pill{padding:5px 12px;border-radius:20px;border:1px solid var(--border);cursor:pointer;font-size:11px;font-weight:500;font-family:'DM Sans',sans-serif;background:transparent;color:var(--text3);transition:all 0.15s;}
+.status-pill.active-watching{background:rgba(124,106,255,0.15);color:#a78bfa;border-color:rgba(124,106,255,0.4);}
+.status-pill.active-completed{background:rgba(16,185,129,0.15);color:#34d399;border-color:rgba(16,185,129,0.4);}
+.status-pill.active-plan{background:rgba(245,158,11,0.15);color:#fbbf24;border-color:rgba(245,158,11,0.4);}
+.status-pill.active-dropped{background:rgba(239,68,68,0.15);color:#f87171;border-color:rgba(239,68,68,0.4);}
+.modal-actions{display:flex;gap:8px;margin-top:22px;}
+.modal-cancel{flex:1;background:var(--bg3);border:1px solid var(--border);color:var(--text2);padding:9px;border-radius:var(--radius-sm);font-size:13px;cursor:pointer;font-family:'DM Sans',sans-serif;transition:all 0.15s;}
+.modal-cancel:hover{border-color:var(--border2);color:var(--text);}
+.modal-save{flex:2;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border:none;padding:9px;border-radius:var(--radius-sm);font-size:13px;font-weight:500;cursor:pointer;font-family:'DM Sans',sans-serif;transition:opacity 0.15s;}
+.modal-save:hover{opacity:0.85;}
+.page-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:18px;}
+.page-title{font-family:'Syne',sans-serif;font-size:18px;font-weight:700;color:var(--text);letter-spacing:-0.3px;}
+.page-sub{font-size:11px;color:var(--text3);margin-top:3px;}
+#toast{position:fixed;bottom:20px;right:20px;background:var(--bg3);border:1px solid var(--border2);border-radius:var(--radius-sm);padding:10px 16px;font-size:12px;color:var(--text);z-index:200;transform:translateY(20px);opacity:0;transition:all 0.25s;pointer-events:none;}
+#toast.show{transform:translateY(0);opacity:1;}
+
+/* ── Hamburger ─────────────────────────────────────── */
+#hamburger{display:none;width:34px;height:34px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;align-items:center;justify-content:center;color:var(--text2);flex-shrink:0;}
+#hamburger:hover{color:var(--text);}
+#sidebar-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:49;backdrop-filter:blur(2px);}
+#sidebar-overlay.open{display:block;}
+
+/* ── Responsive ────────────────────────────────────── */
+@media(max-width:768px){
+  body{overflow:auto;}
+  #app{flex-direction:column;height:auto;min-height:100vh;overflow:visible;}
+  #hamburger{display:flex;}
+  #sidebar{position:fixed;left:-240px;top:0;bottom:0;z-index:50;width:240px;min-width:240px;transition:left 0.25s ease;box-shadow:4px 0 30px rgba(0,0,0,0.5);}
+  #sidebar.open{left:0;}
+  #main{width:100%;height:auto;min-height:100vh;overflow:visible;}
+  #topbar{padding:10px 14px;gap:8px;position:sticky;top:0;z-index:40;}
+  #search-inp{font-size:13px;}
+  #content{padding:14px;overflow:visible;}
+  .dash-stats{grid-template-columns:repeat(2,1fr);gap:8px;}
+  .cards-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;}
+  .cat-grid{grid-template-columns:repeat(auto-fill,minmax(90px,1fr));}
+  .watching-grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));}
+  #modal{width:95%;padding:18px;}
+  #sync-modal{width:95%;padding:18px;}
+  .dash-stat-n{font-size:22px;}
+  .status-tabs{flex-wrap:wrap;}
+  #sort-sel{max-width:120px;}
+}
+@media(max-width:400px){
+  .dash-stats{grid-template-columns:repeat(2,1fr);}
+  .cards-grid{grid-template-columns:1fr 1fr;}
+  #add-btn{font-size:11px;padding:7px 10px;}
+}
+
+/* ── Sync Modal ──────────────────────────────────────── */
+#sync-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);backdrop-filter:blur(4px);align-items:center;justify-content:center;z-index:110;}
+#sync-overlay.open{display:flex;}
+#sync-modal{background:var(--bg2);border:1px solid var(--border2);border-radius:16px;padding:24px;width:420px;max-width:92%;position:relative;}
+#sync-modal::before{content:'';position:absolute;top:0;left:24px;right:24px;height:1px;background:linear-gradient(90deg,transparent,var(--accent3),transparent);opacity:0.6;}
+.sync-modal-title{font-family:'Syne',sans-serif;font-size:15px;font-weight:700;color:var(--text);margin-bottom:6px;display:flex;align-items:center;gap:8px;}
+.sync-modal-sub{font-size:11px;color:var(--text3);margin-bottom:20px;line-height:1.5;}
+.sync-modal-sub a{color:var(--accent3);text-decoration:none;}
+.sync-modal-sub a:hover{text-decoration:underline;}
+.sync-field{margin-bottom:14px;}
+.sync-field-label{font-size:10px;color:var(--text3);font-weight:600;text-transform:uppercase;letter-spacing:0.07em;margin-bottom:5px;display:flex;align-items:center;justify-content:space-between;}
+.sync-input-wrap{position:relative;}
+.sync-input{width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);padding:8px 36px 8px 12px;font-size:12px;color:var(--text);font-family:'DM Sans',sans-serif;outline:none;transition:border-color 0.15s;}
+.sync-input:focus{border-color:var(--accent3);}
+.sync-input::placeholder{color:var(--text3);}
+.sync-eye{position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:var(--text3);padding:2px;display:flex;}
+.sync-eye:hover{color:var(--text);}
+.sync-copy-btn{font-size:10px;color:var(--accent3);background:none;border:none;cursor:pointer;padding:0;font-family:'DM Sans',sans-serif;}
+.sync-copy-btn:hover{text-decoration:underline;}
+.sync-hint{font-size:10px;color:var(--text3);margin-top:5px;line-height:1.5;}
+.sync-status-box{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 12px;margin-bottom:16px;font-size:11px;color:var(--text3);display:none;}
+.sync-status-box.visible{display:block;}
+.sync-status-box.ok{border-color:rgba(16,185,129,0.3);color:var(--green);background:rgba(16,185,129,0.06);}
+.sync-status-box.err{border-color:rgba(239,68,68,0.3);color:#f87171;background:rgba(239,68,68,0.06);}
+.sync-divider{height:1px;background:var(--border);margin:18px 0;}
+.sync-actions{display:flex;gap:8px;}
+.sync-disconnect{flex:1;background:var(--bg3);border:1px solid var(--border);color:var(--text3);padding:9px;border-radius:var(--radius-sm);font-size:12px;cursor:pointer;font-family:'DM Sans',sans-serif;transition:all 0.15s;display:none;}
+.sync-disconnect:hover{border-color:rgba(239,68,68,0.3);color:var(--red);}
+.sync-connect-btn{flex:2;background:linear-gradient(135deg,var(--accent3),#7c6aff);color:#fff;border:none;padding:9px;border-radius:var(--radius-sm);font-size:13px;font-weight:500;cursor:pointer;font-family:'DM Sans',sans-serif;transition:opacity 0.15s;}
+.sync-connect-btn:hover{opacity:0.85;}
+.sync-connect-btn:disabled{opacity:0.5;cursor:not-allowed;}
+
+/* Seasons List in Modal */
+.seasons-list{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px;margin-top:12px;max-height:200px;overflow-y:auto;}
+.season-item{display:flex;align-items:center;justify-content:space-between;background:var(--bg2);border:1px solid var(--border);padding:8px 10px;border-radius:var(--radius-sm);margin-bottom:6px;font-size:11px;}
+.season-item:last-child{margin-bottom:0;}
+.season-item-info{flex:1;}
+.season-item-label{color:var(--text3);font-size:9px;text-transform:uppercase;}
+.season-item-name{color:var(--text);font-weight:500;}
+.season-item-btns{display:flex;gap:4px;}
+.add-season-btn{width:100%;margin-top:12px;padding:8px;background:var(--bg3);border:1px dashed var(--border);border-radius:var(--radius-sm);color:var(--accent);font-size:12px;cursor:pointer;transition:all 0.15s;font-family:'DM Sans',sans-serif;}
+.add-season-btn:hover{background:var(--bg4);border-color:var(--accent);}
+</style>
 </head>
 <body>
-    <h1>Media Vault</h1>
+<div id="app">
+  <div id="sidebar-overlay" onclick="closeSidebar()"></div>
+  <div id="sidebar">
+    <div id="sb-header">
+      <div id="sb-logo">
+        <div id="sb-logo-icon">MV</div>
+        <div id="sb-logo-text">Media Vault</div>
+      </div>
+      <div id="sb-stats-row">
+        <div class="sb-stat">
+          <div class="sb-stat-n" id="sb-total">0</div>
+          <div class="sb-stat-l">Total</div>
+        </div>
+        <div class="sb-stat">
+          <div class="sb-stat-n" id="sb-cats">0</div>
+          <div class="sb-stat-l">Cats</div>
+        </div>
+      </div>
+    </div>
+    <div id="sb-nav"></div>
+    <div id="sb-footer">
+      <button id="sync-btn" onclick="openSyncModal()">
+        <span id="sync-dot"></span>
+        <span id="sync-label">Set up cloud sync</span>
+        <span id="sync-spin"></span>
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14"/></svg>
+      </button>
+    </div>
+  </div>
 
-    <div id="seasons">
-        <!-- Example parent season card -->
-        <div class="season-card" onclick="toggleChildren(this)">
-            <h2>Parent Season 1</h2>
-            <button onclick="openModal(); event.stopPropagation();">Add/Edit Child Season</button>
-            <div class="children">
-                <!-- Example child season -->
-                <div class="season-card" onclick="toggleChildren(this)">
-                    <h3>Child Season 1.1</h3>
-                </div>
-                <div class="season-card" onclick="toggleChildren(this)">
-                    <h3>Child Season 1.2</h3>
-                </div>
+  <div id="main">
+    <div id="topbar">
+      <button id="hamburger" onclick="toggleSidebar()" title="Menu">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
+      <div id="search-wrap">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+        <input id="search-inp" type="text" placeholder="Search titles..." oninput="render()">
+      </div>
+      <select id="sort-sel" onchange="render()" style="display:none;">
+        <option value="dd">Recently added</option>
+        <option value="da">Oldest first</option>
+        <option value="ta">A → Z</option>
+        <option value="tz">Z → A</option>
+        <option value="cp">Progress ↑</option>
+      </select>
+      <div id="view-btns" style="display:none;gap:4px;">
+        <button class="view-btn active" id="vb-grid" onclick="setViewMode('grid')" title="Grid">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+        </button>
+        <button class="view-btn" id="vb-list" onclick="setViewMode('list')" title="List">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+        </button>
+      </div>
+      <button id="add-btn" onclick="openModal(null)" style="display:none;">+ Add title</button>
+    </div>
+    <div id="content"></div>
+  </div>
+</div>
+
+<!-- Add/Edit Modal -->
+<div id="modal-overlay">
+  <div id="modal"></div>
+</div>
+
+<!-- Sync Settings Modal -->
+<div id="sync-overlay">
+  <div id="sync-modal">
+    <div class="sync-modal-title">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      Cloud Sync Setup
+    </div>
+    <div class="sync-modal-sub">
+      Sync your data across all your devices for free using <a href="https://jsonbin.io" target="_blank">JSONBin.io</a>.
+      Sign up → get your Master Key → paste it below. Your data lives in the cloud and works on any device.
+    </div>
+
+    <div id="sync-status-box" class="sync-status-box"></div>
+
+    <div class="sync-field">
+      <div class="sync-field-label">Master Key (from jsonbin.io)</div>
+      <div class="sync-input-wrap">
+        <input class="sync-input" id="sync-api-key" type="password" placeholder="$2a$10$...">
+        <button class="sync-eye" onclick="toggleKeyVis()" title="Show/hide">
+          <svg id="eye-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+      </div>
+      <div class="sync-hint">Find this under Account → API Keys at jsonbin.io. Keep it secret — it's your password.</div>
+    </div>
+
+    <div class="sync-field">
+      <div class="sync-field-label">
+        <span>Bin ID <span style="color:var(--text3);font-weight:400;text-transform:none;">(leave blank on first device)</span></span>
+        <button class="sync-copy-btn" id="copy-bin-btn" onclick="copyBinId()" style="display:none;">Copy ID</button>
+      </div>
+      <input class="sync-input" id="sync-bin-id" type="text" placeholder="Auto-created on first connect, paste from another device">
+      <div class="sync-hint">On your <strong style="color:var(--text2);">first device</strong>: leave empty, click Connect — a Bin ID is created for you.<br>On <strong style="color:var(--text2);">other devices</strong>: enter your Master Key + the Bin ID shown after connecting.</div>
+    </div>
+
+    <div class="sync-divider"></div>
+
+    <div class="sync-actions">
+      <button class="sync-disconnect" id="sync-disconnect-btn" onclick="disconnectSync()">Disconnect</button>
+      <button class="modal-cancel" onclick="closeSyncModal()" style="flex:1;">Cancel</button>
+      <button class="sync-connect-btn" id="sync-connect-btn" onclick="connectSync()">Connect &amp; Sync</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const CATS=[
+  {id:'anime',l:'Anime',ic:'AN',t:'et',g:'Shows'},
+  {id:'series',l:'Series',ic:'SE',t:'et',g:'Shows'},
+  {id:'kdrama',l:'K-Drama',ic:'KD',t:'et',g:'Shows'},
+  {id:'desi_series',l:'Hollywood Series',ic:'HW',t:'et',g:'Shows'},
+  {id:'turkish_drama',l:'Turkish Drama',ic:'TD',t:'et',g:'Shows'},
+  {id:'cdrama',l:'C-Drama',ic:'CD',t:'et',g:'Shows'},
+  {id:'anime_movies',l:'Anime Movies',ic:'AM',t:'tm',g:'Movies'},
+  {id:'english_movies',l:'English Movies',ic:'EM',t:'tm',g:'Movies'},
+  {id:'korean_movies',l:'Korean Movies',ic:'KM',t:'tm',g:'Movies'},
+  {id:'desi_movies',l:'Hollywood Movies',ic:'HW',t:'tm',g:'Movies'},
+  {id:'turkish_movies',l:'Turkish Movies',ic:'TM',t:'tm',g:'Movies'},
+  {id:'chinese_movies',l:'Chinese Movies',ic:'CM',t:'tm',g:'Movies'},
+  {id:'sandalwood_movies',l:'Sandalwood Movies',ic:'SW',t:'tm',g:'Movies'},
+  {id:'manga',l:'Manga',ic:'MG',t:'ch',g:'Reading'},
+  {id:'manhwa',l:'Manhwa',ic:'MW',t:'ch',g:'Reading'},
+  {id:'web_novel',l:'Web Novel',ic:'WN',t:'ch',g:'Reading'},
+];
+const STATUSES=[
+  {id:'watching',l:'Watching'},
+  {id:'completed',l:'Completed'},
+  {id:'plan',l:'Plan to Watch'},
+  {id:'dropped',l:'Dropped'},
+];
+
+const SEED_DATA=[
+  {t:'Greatest Estate Developer',s:'plan',ch:null},
+  {t:'Solo Max-Level Newbie',s:'plan',ch:null},
+  {t:'FFF Class Trash Hero',s:'plan',ch:null},
+  {t:'+99 Reinforced Wooden Stick',s:'plan',ch:null},
+  {t:'Nan Hao & Shang Feng',s:'plan',ch:null},
+  {t:'Wee',s:'plan',ch:null},
+  {t:'No Home',s:'plan',ch:null},
+  {t:'Reverse Insanity',s:'plan',ch:null},
+  {t:'Above Ten Thousand People',s:'plan',ch:null},
+  {t:'All Hail Sect Leader',s:'plan',ch:null},
+  {t:'Keep a Low Profile, Sect Leader',s:'plan',ch:null},
+  {t:'Invincible at Start',s:'plan',ch:null},
+  {t:'The Villainess is a Marionette',s:'plan',ch:null},
+  {t:'Touch My Brother and You Are Dead',s:'plan',ch:null},
+  {t:'Ultimate of All Ages',s:'plan',ch:null},
+  {t:'Heavenly Grand Archive Young Master',s:'plan',ch:null},
+  {t:'Eleceed',s:'plan',ch:null},
+  {t:'Beware the Villainess',s:'plan',ch:null},
+  {t:'Return of the Mount Hua Sect',s:'plan',ch:null},
+  {t:"Angel x Demon Can't Get Along",s:'plan',ch:null},
+  {t:'Return of the Crazy Demon',s:'plan',ch:null},
+  {t:'Is This Hero for Real?',s:'plan',ch:null},
+  {t:'Ultimate Scheming System',s:'plan',ch:null},
+  {t:'My Wife is From Thousands Year Ago',s:'plan',ch:null},
+  {t:'Hero x Demon Queen',s:'plan',ch:null},
+  {t:'Hero x Demon King x Villain',s:'plan',ch:null},
+  {t:'Player Hides His Past',s:'plan',ch:null},
+  {t:'Raising the Villains Right Way',s:'plan',ch:null},
+  {t:'Return of the Apocalypse Class Death Knight',s:'plan',ch:null},
+  {t:'Evolution Start With a Tree',s:'plan',ch:null},
+];
+
+let state={view:'home',cat:'manhwa',status:'plan',eid:null,viewMode:'grid',expandedItems:new Set()};
+let DATA=[];
+let loaded=false;
+let syncCfg={apiKey:'',binId:''};
+
+function loadSyncCfg(){
+  try{const v=localStorage.getItem('mv-sync');if(v)syncCfg=JSON.parse(v);}catch(e){}
+  syncCfg.apiKey=syncCfg.apiKey||'';
+  syncCfg.binId=syncCfg.binId||'';
+}
+
+function saveSyncCfg(){
+  try{localStorage.setItem('mv-sync',JSON.stringify(syncCfg));}catch(e){}
+}
+
+function isSyncReady(){return !!(syncCfg.apiKey&&syncCfg.binId);}
+
+function setSyncBtnState(s){
+  const btn=document.getElementById('sync-btn');
+  const label=document.getElementById('sync-label');
+  const spin=document.getElementById('sync-spin');
+  btn.className='';
+  btn.id='sync-btn';
+  spin.style.display='none';
+  if(s==='connected'){
+    btn.classList.add('connected');
+    label.textContent='Synced';
+  } else if(s==='syncing'){
+    label.textContent='Syncing…';
+    spin.style.display='block';
+  } else if(s==='error'){
+    btn.classList.add('error');
+    label.textContent='Sync error';
+  } else {
+    label.textContent='Set up cloud sync';
+  }
+}
+
+async function cloudLoad(){
+  if(!isSyncReady())return null;
+  try{
+    const r=await fetch(`https://api.jsonbin.io/v3/b/${syncCfg.binId}/latest`,{
+      headers:{'X-Master-Key':syncCfg.apiKey,'X-Bin-Meta':'false'}
+    });
+    if(!r.ok)return null;
+    const data=await r.json();
+    return JSON.stringify(data);
+  }catch(e){return null;}
+}
+
+async function cloudSave(dataArr){
+  if(!syncCfg.apiKey)return false;
+  try{
+    if(!syncCfg.binId){
+      const r=await fetch('https://api.jsonbin.io/v3/b',{
+        method:'POST',
+        headers:{'Content-Type':'application/json','X-Master-Key':syncCfg.apiKey,'X-Bin-Name':'media-vault','X-Collection-Name':'MediaVault'},
+        body:JSON.stringify(dataArr)
+      });
+      if(!r.ok)return false;
+      const res=await r.json();
+      syncCfg.binId=res.metadata.id;
+      saveSyncCfg();
+      updateCopyBinBtn();
+      return true;
+    } else {
+      const r=await fetch(`https://api.jsonbin.io/v3/b/${syncCfg.binId}`,{
+        method:'PUT',
+        headers:{'Content-Type':'application/json','X-Master-Key':syncCfg.apiKey},
+        body:JSON.stringify(dataArr)
+      });
+      return r.ok;
+    }
+  }catch(e){return false;}
+}
+
+function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2);}
+
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2000);
+}
+
+function seedData(){
+  for(const item of SEED_DATA){
+    const key=item.t.toLowerCase().trim();
+    const existing=DATA.find(x=>x.category==='manhwa'&&x.title.toLowerCase()===key);
+    if(existing){if(item.ch!=null)existing.chapter=item.ch;}
+    else{DATA.push({id:uid(),category:'manhwa',title:item.t,status:item.s,chapter:item.ch,children:[],dateAdded:new Date().toISOString()});}
+  }
+}
+
+async function loadData(){
+  loadSyncCfg();
+  try{
+    if(isSyncReady()){
+      setSyncBtnState('syncing');
+      const raw=await cloudLoad();
+      if(raw){
+        DATA=JSON.parse(raw);
+        try{localStorage.setItem('mv-v2',raw);}catch(e){}
+        loaded=true;setSyncBtnState('connected');render();return;
+      } else {
+        setSyncBtnState('error');
+      }
+    }
+    const local=localStorage.getItem('mv-v2');
+    if(local){DATA=JSON.parse(local);}
+    else{seedData();try{localStorage.setItem('mv-v2',JSON.stringify(DATA));}catch(e){}}
+  }catch(e){
+    if(!DATA.length)seedData();
+  }
+  if(!isSyncReady())setSyncBtnState('idle');
+  loaded=true;render();
+}
+
+async function saveData(){
+  try{
+    localStorage.setItem('mv-v2',JSON.stringify(DATA));
+  }catch(e){}
+  if(syncCfg.apiKey){
+    setSyncBtnState('syncing');
+    const ok=await cloudSave(DATA);
+    setSyncBtnState(ok?'connected':'error');
+  }
+}
+
+function openSyncModal(){
+  loadSyncCfg();
+  document.getElementById('sync-api-key').value=syncCfg.apiKey;
+  document.getElementById('sync-bin-id').value=syncCfg.binId;
+  updateCopyBinBtn();
+  setSyncStatusBox('','');
+  document.getElementById('sync-disconnect-btn').style.display=isSyncReady()?'block':'none';
+  document.getElementById('sync-overlay').classList.add('open');
+}
+
+function closeSyncModal(){document.getElementById('sync-overlay').classList.remove('open');}
+
+function setSyncStatusBox(type,msg){
+  const box=document.getElementById('sync-status-box');
+  box.className='sync-status-box';
+  if(!msg){return;}
+  box.classList.add('visible',type);
+  box.textContent=msg;
+}
+
+function toggleKeyVis(){
+  const inp=document.getElementById('sync-api-key');
+  const isPass=inp.type==='password';
+  inp.type=isPass?'text':'password';
+}
+
+function updateCopyBinBtn(){
+  const btn=document.getElementById('copy-bin-btn');
+  const binInp=document.getElementById('sync-bin-id');
+  if(syncCfg.binId){
+    btn.style.display='inline';
+    binInp.value=syncCfg.binId;
+  } else {
+    btn.style.display='none';
+  }
+}
+
+function copyBinId(){
+  navigator.clipboard.writeText(syncCfg.binId).then(()=>showToast('Bin ID copied!')).catch(()=>{});
+}
+
+async function connectSync(){
+  const apiKey=document.getElementById('sync-api-key').value.trim();
+  const binId=document.getElementById('sync-bin-id').value.trim();
+  if(!apiKey){setSyncStatusBox('err','Please enter your Master Key from jsonbin.io');return;}
+
+  const btn=document.getElementById('sync-connect-btn');
+  btn.disabled=true;btn.textContent='Connecting…';
+  setSyncStatusBox('','');
+
+  syncCfg.apiKey=apiKey;
+  syncCfg.binId=binId;
+
+  if(binId){
+    const raw=await cloudLoad();
+    if(raw){
+      try{
+        const parsed=JSON.parse(raw);
+        DATA=parsed;
+        saveSyncCfg();
+        try{localStorage.setItem('mv-v2',raw);}catch(e){}
+        setSyncStatusBox('ok',`✓ Connected! Loaded ${DATA.length} titles from cloud.`);
+        setSyncBtnState('connected');
+        render();
+      }catch(e){
+        setSyncStatusBox('err','Connected but data appears corrupted. Check your Bin ID.');
+      }
+    } else {
+      setSyncStatusBox('err','Could not read bin. Check your Master Key and Bin ID are correct.');
+      syncCfg.apiKey='';syncCfg.binId='';
+    }
+  } else {
+    const ok=await cloudSave(DATA);
+    if(ok){
+      saveSyncCfg();
+      updateCopyBinBtn();
+      document.getElementById('sync-disconnect-btn').style.display='block';
+      setSyncStatusBox('ok',`✓ Cloud sync enabled! Your Bin ID is: ${syncCfg.binId}\n\nCopy this ID — you'll need it on your other devices.`);
+      setSyncBtnState('connected');
+    } else {
+      setSyncStatusBox('err','Failed to create bin. Check your Master Key is correct (starts with $2a$10$...).');
+      syncCfg.apiKey='';
+    }
+  }
+
+  btn.disabled=false;btn.textContent='Connect & Sync';
+}
+
+function disconnectSync(){
+  if(!confirm('Disconnect cloud sync? Your local data stays, but changes won\'t sync to other devices.'))return;
+  syncCfg={apiKey:'',binId:''};
+  saveSyncCfg();
+  document.getElementById('sync-api-key').value='';
+  document.getElementById('sync-bin-id').value='';
+  document.getElementById('sync-disconnect-btn').style.display='none';
+  updateCopyBinBtn();
+  setSyncStatusBox('ok','Disconnected. Data saved locally only.');
+  setSyncBtnState('idle');
+}
+
+document.getElementById('sync-overlay').addEventListener('click',function(e){if(e.target===this)closeSyncModal();});
+
+function sortItems(arr){
+  const v=document.getElementById('sort-sel')?.value||'dd';
+  return[...arr].sort((a,b)=>{
+    if(v==='dd')return new Date(b.dateAdded)-new Date(a.dateAdded);
+    if(v==='da')return new Date(a.dateAdded)-new Date(b.dateAdded);
+    if(v==='ta')return a.title.localeCompare(b.title);
+    if(v==='tz')return b.title.localeCompare(a.title);
+    if(v==='cp'){const ap=a.chapter||a.episode||0;const bp=b.chapter||b.episode||0;return bp-ap;}
+    return 0;
+  });
+}
+
+function getProgress(item){
+  const cat=CATS.find(c=>c.id===item.category);
+  if(!cat)return '';
+  if(cat.t==='et'){const p=[];if(item.season){const sLabel=item.maxSeasons?'S'+item.season+'/'+item.maxSeasons:'S'+item.season;p.push(sLabel);}if(item.episode)p.push('Ep '+item.episode);if(item.time)p.push(item.time);return p.join(' · ')||'';}
+  if(cat.t==='tm')return item.time||'';
+  if(cat.t==='ch')return item.chapter?'Ch. '+item.chapter:'';
+  return '';
+}
+
+function getAggregateProgress(item){
+  if(!item.children||item.children.length===0)return getProgress(item);
+  const completed=item.children.filter(c=>c.status==='completed').length;
+  const total=item.children.length;
+  const watching=item.children.find(c=>c.status==='watching');
+  let prog=`S1-${total} · ${completed}/${total} seasons`;
+  if(watching)prog+=` · Currently ${getProgress(watching)}`;
+  return prog;
+}
+
+function setViewMode(mode){
+  state.viewMode=mode;
+  document.getElementById('vb-grid').classList.toggle('active',mode==='grid');
+  document.getElementById('vb-list').classList.toggle('active',mode==='list');
+  renderContent();
+}
+
+function navTo(view,cat){
+  state.view=view;
+  if(cat)state.cat=cat;
+  document.getElementById('search-inp').value='';
+  render();
+}
+
+function setStatus(s){state.status=s;renderContent();}
+
+function toggleExpand(id){
+  if(state.expandedItems.has(id)){
+    state.expandedItems.delete(id);
+  } else {
+    state.expandedItems.add(id);
+  }
+  renderContent();
+}
+
+function render(){
+  renderNav();
+  const sort=document.getElementById('sort-sel');
+  const addbtn=document.getElementById('add-btn');
+  const viewbtns=document.getElementById('view-btns');
+  const isHome=state.view==='home';
+  if(sort)sort.style.display=isHome?'none':'inline-block';
+  if(addbtn)addbtn.style.display=isHome?'none':'inline-block';
+  if(viewbtns)viewbtns.style.display=isHome?'none':'flex';
+  renderContent();
+}
+
+function renderNav(){
+  document.getElementById('sb-total').textContent=DATA.length;
+  document.getElementById('sb-cats').textContent=CATS.filter(c=>DATA.some(t=>t.category===c.id)).length;
+  let h=`<div class="nav-item${state.view==='home'?' active':''}" onclick="navTo('home')">
+    <span class="nav-ic">⌂</span><span>Dashboard</span>
+  </div>`;
+  for(const g of['Shows','Movies','Reading']){
+    h+=`<div class="nav-group-label">${g}</div>`;
+    for(const c of CATS.filter(x=>x.g===g)){
+      const cnt=DATA.filter(t=>t.category===c.id).length;
+      const on=state.view==='cat'&&state.cat===c.id;
+      h+=`<div class="nav-item${on?' active':''}" onclick="navTo('cat','${c.id}')">
+        <span class="nav-ic">${c.ic}</span>
+        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;">${c.l}</span>
+        ${cnt?`<span class="nav-badge">${cnt}</span>`:''}
+      </div>`;
+    }
+  }
+  document.getElementById('sb-nav').innerHTML=h;
+}
+
+function renderContent(){
+  if(state.view==='home')renderHome();
+  else renderCat();
+}
+
+function renderHome(){
+  const cnt=document.getElementById('content');
+  const stats=[
+    {l:'Watching',k:'watching',c:'watching'},
+    {l:'Completed',k:'completed',c:'completed'},
+    {l:'Plan to Watch',k:'plan',c:'plan'},
+    {l:'Dropped',k:'dropped',c:'dropped'},
+  ];
+  let h=`<div class="page-header"><div><div class="page-title">Dashboard</div><div class="page-sub">${DATA.length} titles across ${CATS.filter(c=>DATA.some(t=>t.category===c.id)).length} categories</div></div></div>`;
+  h+=`<div class="dash-stats">${stats.map(x=>`<div class="dash-stat" data-c="${x.c}"><div class="dash-stat-n">${DATA.filter(t=>t.status===x.k).length}</div><div class="dash-stat-l">${x.l}</div></div>`).join('')}</div>`;
+  const ac=CATS.filter(c=>DATA.some(t=>t.category===c.id));
+  if(ac.length){
+    h+=`<div class="dash-section-title">By category</div><div class="cat-grid">${ac.map(c=>`<div class="cat-card" onclick="navTo('cat','${c.id}')"><div class="cat-card-label">${c.l}</div><div class="cat-card-n">${DATA.filter(t=>t.category===c.id).length}</div></div>`).join('')}</div>`;
+  }
+  const w=DATA.filter(t=>t.status==='watching');
+  if(w.length){
+    h+=`<div class="dash-section-title">Currently watching</div><div class="watching-grid">${w.slice(0,8).map(item=>{const cat=CATS.find(c=>c.id===item.category);const pg=getProgress(item);return`<div class="w-card" onclick="navTo('cat','${item.category}')"><div class="w-card-cat">${cat?.l}</div><div class="w-card-title" title="${esc(item.title)}">${esc(item.title)}</div>${pg?`<div class="w-card-prog">${esc(pg)}</div>`:''}</div>`;}).join('')}</div>`;
+  }
+  if(!DATA.length)h+=`<div class="empty"><div class="empty-icon">📚</div><div class="empty-text">No titles yet.<br>Pick a category from the sidebar to get started.</div></div>`;
+  cnt.innerHTML=h;
+}
+
+function renderCat(){
+  const cnt=document.getElementById('content');
+  const cat=CATS.find(c=>c.id===state.cat);
+  const srch=document.getElementById('search-inp')?.value.toLowerCase()||'';
+  const catData=DATA.filter(t=>t.category===state.cat);
+  const filtered=sortItems(catData.filter(t=>t.status===state.status&&(!srch||t.title.toLowerCase().includes(srch))));
+
+  let h=`<div class="page-header">
+    <div><div class="page-title">${cat?.l}</div><div class="page-sub">${catData.length} titles total</div></div>
+  </div>`;
+  h+=`<div class="status-tabs">${STATUSES.map(s=>{const c=catData.filter(t=>t.status===s.id).length;return`<button class="status-tab${state.status===s.id?' active':''}" onclick="setStatus('${s.id}')">${s.l}${c?`<span class="tab-count">${c}</span>`:''}</button>`;}).join('')}</div>`;
+
+  if(!filtered.length){
+    h+=`<div class="empty"><div class="empty-icon">✦</div><div class="empty-text">No ${STATUSES.find(s=>s.id===state.status)?.l.toLowerCase()} titles here.<br>Click "+ Add title" to add one.</div></div>`;
+  } else if(state.viewMode==='list'){
+    h+=`<div class="cards-list">`;
+    filtered.forEach((item,i)=>{
+      const pg=getProgress(item);
+      const hasChildren=item.children&&item.children.length>0;
+      const isExp=state.expandedItems.has(item.id);
+      h+=`<div class="list-item">
+        <span class="list-item-num">${i+1}</span>
+        <div class="list-item-title">${esc(item.title)}</div>
+        ${pg?`<div class="list-item-prog">${esc(pg)}</div>`:'<div class="list-item-prog" style="color:var(--text3);font-size:10px;">—</div>'}
+        <span class="badge badge-${item.status}">${STATUSES.find(s=>s.id===item.status)?.l}</span>
+        <div class="list-item-actions">
+          <button class="card-btn" onclick="openModal('${item.id}')" title="Edit">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+          </button>
+          <button class="card-btn del" onclick="deleteItem('${item.id}')" title="Delete">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="3,6 5,6 21,6"/><path d="M19,6l-1,14a2,2 0 0,1-2,2H8a2,2 0 0,1-2-2L5,6"/><path d="M10,11v6"/><path d="M14,11v6"/><path d="M9,6V4a1,1 0 0,1,1-1h4a1,1 0 0,1,1,1v2"/></svg>
+          </button>
+          ${hasChildren?`<button class="card-btn" onclick="toggleExpand('${item.id}')" title="Expand seasons">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="${isExp?'6 9 12 15 18 9':'6 15 12 9 18 15'}"/></svg>
+          </button>`:''}
+        </div>
+      </div>`;
+      if(hasChildren&&isExp){
+        item.children.forEach((child,ci)=>{
+          const cprog=getProgress(child);
+          h+=`<div class="list-item child-list-item">
+            <span class="list-item-num">↳ S${child.season||ci+1}</span>
+            <div class="list-item-title">${esc(child.title||'Season '+((child.season||ci+1)))}</div>
+            ${cprog?`<div class="list-item-prog">${esc(cprog)}</div>`:'<div class="list-item-prog" style="color:var(--text3);font-size:10px;">—</div>'}
+            <span class="badge badge-${child.status}">${STATUSES.find(s=>s.id===child.status)?.l}</span>
+            <div class="list-item-actions">
+              <button class="card-btn" onclick="editChild('${item.id}','${child.id}')" title="Edit">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+              </button>
+              <button class="card-btn del" onclick="deleteChild('${item.id}','${child.id}')" title="Delete">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="3,6 5,6 21,6"/><path d="M19,6l-1,14a2,2 0 0,1-2,2H8a2,2 0 0,1-2-2L5,6"/><path d="M10,11v6"/><path d="M14,11v6"/><path d="M9,6V4a1,1 0 0,1,1-1h4a1,1 0 0,1,1,1v2"/></svg>
+              </button>
             </div>
+          </div>`;
+        });
+      }
+    });
+    h+=`</div>`;
+  } else {
+    h+=`<div class="cards-grid">`;
+    filtered.forEach(item=>{
+      const pg=getProgress(item);
+      const hasChildren=item.children&&item.children.length>0;
+      const isExp=state.expandedItems.has(item.id);
+      h+=`<div class="card parent-card" data-status="${item.status}">
+        ${hasChildren?`<button class="expand-toggle${isExp?' expanded':''}" onclick="toggleExpand('${item.id}')" title="Expand">▼</button>`:''}
+        <div class="card-title">${esc(item.title)}</div>
+        ${pg?`<div class="card-prog">${esc(pg)}</div>`:''}
+        <div class="card-bottom">
+          <span class="badge badge-${item.status}">${STATUSES.find(s=>s.id===item.status)?.l}</span>
+          <div class="card-actions">
+            <button class="card-btn" onclick="openModal('${item.id}')" title="Edit">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+            </button>
+            <button class="card-btn del" onclick="deleteItem('${item.id}')" title="Delete">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="3,6 5,6 21,6"/><path d="M19,6l-1,14a2,2 0 0,1-2,2H8a2,2 0 0,1-2-2L5,6"/><path d="M10,11v6"/><path d="M14,11v6"/><path d="M9,6V4a1,1 0 0,1,1-1h4a1,1 0 0,1,1,1v2"/></svg>
+            </button>
+          </div>
         </div>
-    </div>
+        ${hasChildren&&isExp?`<div class="child-seasons">
+          ${item.children.map((child,ci)=>`<div class="child-season">
+            <div class="child-season-info">
+              <div class="child-season-label">Season ${child.season||ci+1}</div>
+              <div class="child-season-title">${esc(child.title||'Season '+((child.season||ci+1)))}</div>
+            </div>
+            <span class="season-badge">${STATUSES.find(s=>s.id===child.status)?.l}</span>
+            <div class="child-season-actions">
+              <button class="card-btn" onclick="editChild('${item.id}','${child.id}')" style="width:22px;height:22px;" title="Edit">
+                <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+              </button>
+              <button class="card-btn del" onclick="deleteChild('${item.id}','${child.id}')" style="width:22px;height:22px;" title="Delete">
+                <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="3,6 5,6 21,6"/><path d="M19,6l-1,14a2,2 0 0,1-2,2H8a2,2 0 0,1-2-2L5,6"/><path d="M10,11v6"/><path d="M14,11v6"/><path d="M9,6V4a1,1 0 0,1,1-1h4a1,1 0 0,1,1,1v2"/></svg>
+              </button>
+            </div>
+          </div>`).join('')}
+        </div>`:''}
+      </div>`;
+    });
+    h+=`</div>`;
+  }
+  cnt.innerHTML=h;
+}
 
-    <div id="myModal" class="modal">
-        <div class="modal-content">
-            <span onclick="closeModal()" style="float:right; cursor:pointer;">&times;</span>
-            <h2>Add/Edit Child Season</h2>
-            <form id="seasonForm">
-                <label for="seasonName">Season Name:</label>
-                <input type="text" id="seasonName" name="seasonName"><br><br>
-                <button type="submit">Save</button>
-            </form>
+function deleteItem(id){
+  DATA=DATA.filter(t=>t.id!==id);
+  saveData();render();showToast('Title removed');
+}
+
+function deleteChild(parentId,childId){
+  const parent=DATA.find(t=>t.id===parentId);
+  if(parent){
+    parent.children=parent.children.filter(c=>c.id!==childId);
+    saveData();render();showToast('Season removed');
+  }
+}
+
+function editChild(parentId,childId){
+  const parent=DATA.find(t=>t.id===parentId);
+  if(!parent)return;
+  const child=parent.children.find(c=>c.id===childId);
+  if(!child)return;
+  state.eid=parentId;
+  state.cedit=childId;
+  openModal(parentId,true);
+}
+
+let modalStatus=null;
+let modalSeasons=[];
+let editingSeasonId=null;
+
+function openModal(eid,isChild){
+  state.eid=eid;
+  const item=eid?DATA.find(t=>t.id===eid):null;
+  const cat=CATS.find(c=>c.id===state.cat);
+  const tp=cat?.t;
+  modalStatus=item?.status||state.status;
+  modalSeasons=item?.children||[];
+  editingSeasonId=null;
+
+  let fields='';
+  if(isChild){
+    const parent=DATA.find(t=>t.id===eid);
+    const child=parent.children.find(c=>c.id===state.cedit);
+    editingSeasonId=child.id;
+    modalStatus=child.status;
+    if(tp==='et'){
+      fields=`<div class="season-max-row modal-row">
+        <div><label class="modal-label">Season #</label><input class="modal-input" id="m-sn" type="number" min="1" value="${child.season??''}"></div>
+        <div style="color:var(--text3);font-size:18px;font-weight:300;padding-bottom:6px;align-self:flex-end;">/</div>
+        <div><label class="modal-label">Episodes</label><input class="modal-input" id="m-ms" type="number" min="1" value="${child.maxEpisodes??''}"></div>
+      </div>
+      <div class="modal-row"><label class="modal-label">Current Episode</label><input class="modal-input" id="m-ep" type="number" min="0" value="${child.episode??''}"></div>
+      <div class="modal-row"><label class="modal-label">Time in episode</label><input class="modal-input" id="m-tm" type="text" value="${esc(child.time??'')}"></div>`;
+    } else if(tp==='tm'){
+      fields=`<div class="modal-row"><label class="modal-label">Duration</label><input class="modal-input" id="m-tm" type="text" value="${esc(child.time??'')}"></div>`;
+    } else if(tp==='ch'){
+      fields=`<div class="modal-row"><label class="modal-label">Current Chapter</label><input class="modal-input" id="m-ch" type="number" min="0" value="${child.chapter??''}"></div>`;
+    }
+    document.getElementById('modal').innerHTML=`
+      <div class="modal-title">Edit Season <span style="font-size:11px;font-weight:400;color:var(--text3);">— ${cat?.l}</span></div>
+      <div class="modal-row">
+        <label class="modal-label">Season Title/Name</label>
+        <input class="modal-input" id="m-ti" type="text" value="${esc(child.title??'')}">
+      </div>
+      <div class="modal-row">
+        <label class="modal-label">Status</label>
+        <div class="status-pills" id="m-pills">
+          ${STATUSES.map(s=>`<button class="status-pill${modalStatus===s.id?' active-'+s.id:''}" onclick="setModalStatus('${s.id}')">${s.l}</button>`).join('')}
         </div>
+      </div>
+      <input type="hidden" id="m-sv" value="${modalStatus}">
+      ${fields}
+      <div class="modal-actions">
+        <button class="modal-cancel" onclick="closeModal()">Cancel</button>
+        <button class="modal-save" onclick="saveModalChild()">Save season</button>
+      </div>`;
+    document.getElementById('modal-overlay').classList.add('open');
+  } else {
+    if(tp==='et'){
+      fields=`<div class="season-max-row modal-row">
+        <div><label class="modal-label">Current Season</label><input class="modal-input" id="m-sn" type="number" min="1" placeholder="e.g. 2" value="${item?.season??''}"></div>
+        <div class="season-divider">/</div>
+        <div><label class="modal-label">Total Seasons</label><input class="modal-input" id="m-ms" type="number" min="1" placeholder="e.g. 5" value="${item?.maxSeasons??''}"></div>
+      </div>
+      <div class="modal-row"><label class="modal-label">Episode</label><input class="modal-input" id="m-ep" type="number" min="0" placeholder="e.g. 12" value="${item?.episode??''}"></div>
+      <div class="modal-row"><label class="modal-label">Time in episode</label><input class="modal-input" id="m-tm" type="text" placeholder="e.g. 23:45" value="${esc(item?.time??'')}"></div>`;
+    } else if(tp==='tm'){
+      fields=`<div class="modal-row"><label class="modal-label">Timestamp</label><input class="modal-input" id="m-tm" type="text" placeholder="e.g. 1:23:45" value="${esc(item?.time??'')}"></div>`;
+    } else if(tp==='ch'){
+      fields=`<div class="modal-row"><label class="modal-label">Chapter</label><input class="modal-input" id="m-ch" type="number" min="0" placeholder="e.g. 42" value="${item?.chapter??''}"></div>`;
+    }
+    
+    let seasonsList='';
+    if(modalSeasons.length>0){
+      seasonsList=`<div class="seasons-list">
+        ${modalSeasons.map((s,i)=>`<div class="season-item">
+          <div class="season-item-info">
+            <div class="season-item-label">Season ${s.season||i+1}</div>
+            <div class="season-item-name">${esc(s.title||'Season '+((s.season||i+1)))}</div>
+          </div>
+          <div class="season-item-btns">
+            <button class="card-btn" onclick="editSeasonModal('${s.id}')" style="width:22px;height:22px;" title="Edit">✎</button>
+            <button class="card-btn del" onclick="deleteSeasonModal('${s.id}')" style="width:22px;height:22px;" title="Delete">✕</button>
+          </div>
+        </div>`).join('')}
+      </div>`;
+    }
+
+    document.getElementById('modal').innerHTML=`
+      <div class="modal-title">${eid?'Edit title':'Add new title'} <span style="font-size:11px;font-weight:400;color:var(--text3);">— ${cat?.l}</span></div>
+      <div class="modal-row">
+        <label class="modal-label">Title *</label>
+        <input class="modal-input" id="m-ti" type="text" placeholder="Enter title..." value="${esc(item?.title??'')}">
+      </div>
+      <div class="modal-row">
+        <label class="modal-label">Status</label>
+        <div class="status-pills" id="m-pills">
+          ${STATUSES.map(s=>`<button class="status-pill${modalStatus===s.id?' active-'+s.id:''}" onclick="setModalStatus('${s.id}')">${s.l}</button>`).join('')}
+        </div>
+      </div>
+      <input type="hidden" id="m-sv" value="${modalStatus}">
+      ${fields}
+      <div class="modal-row">
+        <label class="modal-label">Multi-Season Setup ${modalSeasons.length>0?`(${modalSeasons.length} season${modalSeasons.length>1?'s':''})`:'(None yet)'}</label>
+        ${seasonsList}
+        <button class="add-season-btn" onclick="addSeasonToList()">+ Add Season</button>
+      </div>
+      <div class="modal-actions">
+        <button class="modal-cancel" onclick="closeModal()">Cancel</button>
+        <button class="modal-save" onclick="saveModal()">${eid?'Save changes':'Add title'}</button>
+      </div>`;
+    document.getElementById('modal-overlay').classList.add('open');
+  }
+  setTimeout(()=>document.getElementById('m-ti')?.focus(),30);
+}
+
+function addSeasonToList(){
+  const newSeason={id:uid(),season:modalSeasons.length+1,title:'',status:'plan',episode:null,chapter:null,time:null};
+  modalSeasons.push(newSeason);
+  editingSeasonId=newSeason.id;
+  const cat=CATS.find(c=>c.id===state.cat);
+  const tp=cat?.t;
+  
+  let fields='';
+  if(tp==='et'){
+    fields=`<div class="season-max-row modal-row">
+      <div><label class="modal-label">Season #</label><input class="modal-input" id="m-sn" type="number" min="1" value="${newSeason.season??''}"></div>
+      <div style="color:var(--text3);font-size:18px;font-weight:300;padding-bottom:6px;align-self:flex-end;">/</div>
+      <div><label class="modal-label">Total Episodes</label><input class="modal-input" id="m-ms" type="number" min="1" value="${newSeason.maxEpisodes??''}"></div>
     </div>
+    <div class="modal-row"><label class="modal-label">Current Episode</label><input class="modal-input" id="m-ep" type="number" min="0" value="${newSeason.episode??''}"></div>
+    <div class="modal-row"><label class="modal-label">Time in episode</label><input class="modal-input" id="m-tm" type="text" value="${esc(newSeason.time??'')}"></div>`;
+  } else if(tp==='tm'){
+    fields=`<div class="modal-row"><label class="modal-label">Duration</label><input class="modal-input" id="m-tm" type="text" value="${esc(newSeason.time??'')}"></div>`;
+  } else if(tp==='ch'){
+    fields=`<div class="modal-row"><label class="modal-label">Current Chapter</label><input class="modal-input" id="m-ch" type="number" min="0" value="${newSeason.chapter??''}"></div>`;
+  }
 
-    <script>
-        function toggleChildren(card) {
-            const children = card.querySelector('.children');
-            if (children.style.display === "block") {
-                children.style.display = "none";
-            } else {
-                children.style.display = "block";
-            }
-        }
+  modalStatus=newSeason.status;
+  document.getElementById('modal').innerHTML=`
+    <div class="modal-title">Add New Season <span style="font-size:11px;font-weight:400;color:var(--text3);">— ${cat?.l}</span></div>
+    <div class="modal-row">
+      <label class="modal-label">Season Name/Title (optional)</label>
+      <input class="modal-input" id="m-ti" type="text" placeholder="e.g. Season 1, Movie Arc, Special">
+    </div>
+    <div class="modal-row">
+      <label class="modal-label">Status</label>
+      <div class="status-pills" id="m-pills">
+        ${STATUSES.map(s=>`<button class="status-pill${modalStatus===s.id?' active-'+s.id:''}" onclick="setModalStatus('${s.id}')">${s.l}</button>`).join('')}
+      </div>
+    </div>
+    <input type="hidden" id="m-sv" value="${modalStatus}">
+    ${fields}
+    <div class="modal-actions">
+      <button class="modal-cancel" onclick="cancelSeasonEdit()">Cancel</button>
+      <button class="modal-save" onclick="saveModalChild()">Save season</button>
+    </div>`;
+}
 
-        function openModal() {
-            document.getElementById('myModal').style.display = 'block';
-        }
+function editSeasonModal(seasonId){
+  const season=modalSeasons.find(s=>s.id===seasonId);
+  if(!season)return;
+  editingSeasonId=seasonId;
+  const cat=CATS.find(c=>c.id===state.cat);
+  const tp=cat?.t;
+  
+  let fields='';
+  if(tp==='et'){
+    fields=`<div class="season-max-row modal-row">
+      <div><label class="modal-label">Season #</label><input class="modal-input" id="m-sn" type="number" min="1" value="${season.season??''}"></div>
+      <div style="color:var(--text3);font-size:18px;font-weight:300;padding-bottom:6px;align-self:flex-end;">/</div>
+      <div><label class="modal-label">Total Episodes</label><input class="modal-input" id="m-ms" type="number" min="1" value="${season.maxEpisodes??''}"></div>
+    </div>
+    <div class="modal-row"><label class="modal-label">Current Episode</label><input class="modal-input" id="m-ep" type="number" min="0" value="${season.episode??''}"></div>
+    <div class="modal-row"><label class="modal-label">Time in episode</label><input class="modal-input" id="m-tm" type="text" value="${esc(season.time??'')}"></div>`;
+  } else if(tp==='tm'){
+    fields=`<div class="modal-row"><label class="modal-label">Duration</label><input class="modal-input" id="m-tm" type="text" value="${esc(season.time??'')}"></div>`;
+  } else if(tp==='ch'){
+    fields=`<div class="modal-row"><label class="modal-label">Current Chapter</label><input class="modal-input" id="m-ch" type="number" min="0" value="${season.chapter??''}"></div>`;
+  }
 
-        function closeModal() {
-            document.getElementById('myModal').style.display = 'none';
-        }
+  modalStatus=season.status;
+  document.getElementById('modal').innerHTML=`
+    <div class="modal-title">Edit Season <span style="font-size:11px;font-weight:400;color:var(--text3);">— ${cat?.l}</span></div>
+    <div class="modal-row">
+      <label class="modal-label">Season Name/Title (optional)</label>
+      <input class="modal-input" id="m-ti" type="text" value="${esc(season.title??'')}">
+    </div>
+    <div class="modal-row">
+      <label class="modal-label">Status</label>
+      <div class="status-pills" id="m-pills">
+        ${STATUSES.map(s=>`<button class="status-pill${modalStatus===s.id?' active-'+s.id:''}" onclick="setModalStatus('${s.id}')">${s.l}</button>`).join('')}
+      </div>
+    </div>
+    <input type="hidden" id="m-sv" value="${modalStatus}">
+    ${fields}
+    <div class="modal-actions">
+      <button class="modal-cancel" onclick="cancelSeasonEdit()">Back</button>
+      <button class="modal-save" onclick="saveModalChild()">Save season</button>
+    </div>`;
+}
 
-        // Logic for form submission and progress calculation can be added here
-    </script>
+function deleteSeasonModal(seasonId){
+  modalSeasons=modalSeasons.filter(s=>s.id!==seasonId);
+  openModal(state.eid);
+}
+
+function cancelSeasonEdit(){
+  if(editingSeasonId){
+    modalSeasons=modalSeasons.filter(s=>s.id!==editingSeasonId);
+  }
+  openModal(state.eid);
+}
+
+function setModalStatus(s){
+  modalStatus=s;
+  document.getElementById('m-sv').value=s;
+  document.getElementById('m-pills').querySelectorAll('.status-pill').forEach(b=>{
+    b.className='status-pill';
+    const pid=b.getAttribute('onclick').match(/'(\w+)'/)[1];
+    if(pid===s)b.classList.add('active-'+s);
+  });
+}
+
+function closeModal(){document.getElementById('modal-overlay').classList.remove('open');}
+
+function saveModal(){
+  const ti=document.getElementById('m-ti')?.value.trim();
+  if(!ti){document.getElementById('m-ti').focus();return;}
+  const status=document.getElementById('m-sv')?.value||'watching';
+  const cat=CATS.find(c=>c.id===state.cat);const tp=cat?.t;
+  const item={
+    id:state.eid||uid(),
+    category:state.cat,
+    title:ti,
+    status,
+    children:modalSeasons,
+    dateAdded:state.eid?(DATA.find(x=>x.id===state.eid)?.dateAdded||new Date().toISOString()):new Date().toISOString()
+  };
+  if(tp==='et'){const sn=parseInt(document.getElementById('m-sn')?.value);item.season=isNaN(sn)?null:sn;const ms=parseInt(document.getElementById('m-ms')?.value);item.maxSeasons=isNaN(ms)?null:ms;const ep=parseInt(document.getElementById('m-ep')?.value);item.episode=isNaN(ep)?null:ep;item.time=document.getElementById('m-tm')?.value.trim()||null;}
+  else if(tp==='tm'){item.time=document.getElementById('m-tm')?.value.trim()||null;}
+  else if(tp==='ch'){const ch=parseInt(document.getElementById('m-ch')?.value);item.chapter=isNaN(ch)?null:ch;}
+  if(state.eid){DATA=DATA.map(x=>x.id===state.eid?item:x);}
+  else{DATA.push(item);state.status=status;}
+  saveData();closeModal();render();
+  showToast(state.eid?'Changes saved!':'Title added!');
+}
+
+function saveModalChild(){
+  const ti=document.getElementById('m-ti')?.value.trim()||'';
+  const status=document.getElementById('m-sv')?.value||'plan';
+  const cat=CATS.find(c=>c.id===state.cat);const tp=cat?.t;
+  const child={id:editingSeasonId,title:ti,status,season:null,episode:null,chapter:null,time:null,maxEpisodes:null};
+  if(tp==='et'){const sn=parseInt(document.getElementById('m-sn')?.value);child.season=isNaN(sn)?null:sn;const ms=parseInt(document.getElementById('m-ms')?.value);child.maxEpisodes=isNaN(ms)?null:ms;const ep=parseInt(document.getElementById('m-ep')?.value);child.episode=isNaN(ep)?null:ep;child.time=document.getElementById('m-tm')?.value.trim()||null;}
+  else if(tp==='tm'){child.time=document.getElementById('m-tm')?.value.trim()||null;}
+  else if(tp==='ch'){const ch=parseInt(document.getElementById('m-ch')?.value);child.chapter=isNaN(ch)?null:ch;}
+  const idx=modalSeasons.findIndex(s=>s.id===editingSeasonId);
+  if(idx>=0)modalSeasons[idx]=child;
+  openModal(state.eid);
+}
+
+document.getElementById('modal-overlay').addEventListener('click',function(e){if(e.target===this)closeModal();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeModal();closeSyncModal();}});
+
+function toggleSidebar(){
+  document.getElementById('sidebar').classList.toggle('open');
+  document.getElementById('sidebar-overlay').classList.toggle('open');
+}
+function closeSidebar(){
+  document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('sidebar-overlay').classList.remove('open');
+}
+document.getElementById('sb-nav') && document.getElementById('sb-nav').addEventListener('click',()=>{
+  if(window.innerWidth<=768)closeSidebar();
+});
+
+loadData();
+</script>
 </body>
 </html>
